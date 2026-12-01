@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minecraft Chess Add-on Builder</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#182319;color:#f2f5ef;font:16px Arial,sans-serif}main{max-width:760px;margin:auto;background:#263629;border:1px solid #62815d;border-radius:16px;padding:22px}h1{color:#b6ec91}button{width:100%;padding:15px;border:0;border-radius:10px;background:#83c85e;color:#13200e;font-weight:bold;font-size:17px;margin:14px 0}code{background:#111b13;padding:3px 6px;border-radius:5px}.panel{background:#1b291e;padding:14px;border-radius:10px;line-height:1.55}#status{white-space:pre-wrap;background:#101a12;padding:12px;border-radius:8px;min-height:45px}.muted{color:#c1cdbd;font-size:13px}
+</style></head><body><main>
+<h1>⛏ Minecraft Chess — Multiplayer Add-on</h1>
+<p>Generate a Bedrock <b>.mcaddon</b> with a craftable Chess Controller block, a shared board, and two-player games in the same world.</p>
+<div class="panel"><b>How it works</b><ol>
+<li>Import the downloaded add-on into Minecraft.</li>
+<li>Activate both <b>Minecraft Chess Behavior</b> and <b>Minecraft Chess Resources</b> in your world.</li>
+<li>Craft or obtain the Chess Controller block using the recipe shown below, then place it.</li>
+<li>Both players tap the controller block to join. The first player is White; the second is Black.</li>
+<li>Hold a stick and tap squares on the board to select and move pieces.</li>
+</ol><b>Crafting recipe:</b> 1 crafting table + 4 oak planks + 1 redstone dust (shaped recipe in the add-on).</div>
+<button id="make">Generate & Download MinecraftChess-Multiplayer.mcaddon</button>
+<div id="status">Ready.</div>
+<p class="muted">Prototype details: the board is built from vanilla blocks and chess pieces are named armor stands. Two players in the same world share one match. The add-on uses a custom controller block instead of a chat command. Bedrock Script API / custom block support varies by game version; if your version reports an import or script error, send me the exact message.</p>
+</main>
+<script>
+const files={};
+const put=(p,s)=>files[p]=s;
+const uuid=()=>crypto.randomUUID();
+const bpH=uuid(),bpD=uuid(),bpS=uuid(),rpH=uuid(),rpR=uuid();
+const bp={
+ format_version:2,
+ header:{name:"Minecraft Chess Multiplayer",description:"Place a Chess Controller and play 3D chess with another player.",uuid:bpH,version:[1,0,0],min_engine_version:[1,21,0]},
+ modules:[{type:"data",uuid:bpD,version:[1,0,0]},{type:"script",language:"javascript",entry:"scripts/main.js",uuid:bpS,version:[1,0,0]}],
+ dependencies:[{uuid:rpH,version:[1,0,0]},{module_name:"@minecraft/server",version:"2.0.0"}]
+};
+const rp={
+ format_version:2,
+ header:{name:"Minecraft Chess Resources",description:"Textures for the Chess Controller block.",uuid:rpH,version:[1,0,0],min_engine_version:[1,21,0]},
+ modules:[{type:"resources",uuid:rpR,version:[1,0,0]}]
+};
+put("Chess_BP/manifest.json",JSON.stringify(bp,null,2));
+put("Chess_RP/manifest.json",JSON.stringify(rp,null,2));
+put("Chess_BP/blocks/chess_controller.json",JSON.stringify({
+ format_version:"1.21.0",
+ "minecraft:block":{
+  description:{identifier:"mcchess:chess_controller",menu_category:{category:"construction"}},
+  components:{
+   "minecraft:destroy_time":2,
+   "minecraft:explosion_resistance":6,
+   "minecraft:geometry":"minecraft:geometry.full_block",
+   "minecraft:material_instances":{"*":{texture:"chess_controller",render_method:"opaque"}},
+   "minecraft:custom_components":["mcchess:controller"]
+  }
+ }
+},null,2));
+put("Chess_RP/blocks.json",JSON.stringify({"format_version":[1,1,0],"mcchess:chess_controller":{"textures":"chess_controller","sound":"stone"}},null,2));
+put("Chess_RP/textures/terrain_texture.json",JSON.stringify({
+ resource_pack_name:"Minecraft Chess Resources",texture_name:"atlas.terrain",padding:8,num_mip_levels:4,
+ texture_data:{chess_controller:{textures:"textures/blocks/chess_controller"}}
+},null,2));
+put("Chess_RP/textures/blocks/chess_controller.png",null);
+put("Chess_BP/recipes/chess_controller.json",JSON.stringify({
+ format_version:"1.20.10",
+ "minecraft:recipe_shaped":{
+  description:{identifier:"mcchess:chess_controller"},
+  tags:["crafting_table"],pattern:["PPP","PRP","P P"],
+  key:{P:{item:"minecraft:oak_planks"} ,R:{item:"minecraft:redstone"}},
+  result:{item:"mcchess:chess_controller",count:1}
+ }
+},null,2));
+put("Chess_BP/scripts/main.js",`
+import { world, system } from "@minecraft/server";
+
+const sessions = new Map();
+const sides = new Map();
+let active = null;
+const pieceKinds = ["ROOK","KNIGHT","BISHOP","QUEEN","KING","BISHOP","KNIGHT","ROOK"];
+
+function msg(p,t){try{p.sendMessage("§a[Chess] §f"+t)}catch(e){}}
+function pos(g,r,c){return {x:g.x+c+0.5,y:g.y+1,z:g.z+r+0.5};}
+function isWhite(e){return e?.hasTag("mcchess_white")||false;}
+function validEntity(e){try{return e&&e.isValid()}catch{return false}}
+function at(g,r,c){return g.pieces.find(e=>validEntity(e)&&Math.round(e.location.x-g.x-0.5)===c&&Math.round(e.location.z-g.z-0.5)===r)}
+function clearPath(g,a,b){
+ let x=a.c,y=a.r,x1=b.c,y1=b.r,dx=Math.abs(x1-x),sx=x<x1?1:-1,dy=-Math.abs(y1-y),sy=y<y1?1:-1,err=dx+dy;
+ while(x!==x1||y!==y1){let e2=2*err;if(e2>=dy){err+=dy;x+=sx}if(e2<=dx){err+=dx;y+=sy}if(x===x1&&y===y1)break;if(at(g,y,x))return false}
+ return true;
+}
+function valid(g,a,b,side){
+ if(b.r<0||b.r>7||b.c<0||b.c>7||(a.r===b.r&&a.c===b.c))return false;
+ const p=at(g,a.r,a.c),q=at(g,b.r,b.c);if(!p)return false;
+ if(isWhite(p)!==(side==="white"))return false;
+ if(q&&isWhite(q)===(side==="white"))return false;
+ return clearPath(g,a,b);
+}
+function spawnPiece(g,side,kind,r,c){
+ const e=g.dim.spawnEntity("minecraft:armor_stand",pos(g,r,c));
+ e.nameTag=(side==="white"?"§fWHITE ":"§cBLACK ")+kind;
+ e.addTag("mcchess_piece");e.addTag(side==="white"?"mcchess_white":"mcchess_black");
+ e.addTag("mcchess_"+kind.toLowerCase());
+ try{e.addEffect("slowness",999999,{amplifier:255,showParticles:false})}catch{}
+ g.pieces.push(e);
+}
+function clearBoard(g){
+ for(const e of g.pieces)if(validEntity(e))try{e.kill()}catch{}
+ g.pieces=[];
+}
+function createBoard(p){
+ const dim=p.dimension,x=Math.floor(p.location.x)+3,y=Math.floor(p.location.y),z=Math.floor(p.location.z)+3;
+ const g={dim,x,y,z,p1:p.id,p2:null,turn:"white",selected:new Map(),pieces:[],ended:false};
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const b=dim.getBlock({x:x+c,y,z:z+r});if(b)b.setType((r+c)%2===0?"minecraft:white_concrete":"minecraft:brown_concrete");
+  const under=dim.getBlock({x:x+c,y:y-1,z:z+r});if(under)under.setType("minecraft:stone_bricks");
+ }
+ for(let c=0;c<8;c++){
+  spawnPiece(g,"black",pieceKinds[c],0,c);spawnPiece(g,"black","PAWN",1,c);
+  spawnPiece(g,"white","PAWN",6,c);spawnPiece(g,"white",pieceKinds[c],7,c);
+ }
+ active=g;sessions.set(p.id,g);sides.set(p.id,"white");
+ msg(p,"Board created. You are WHITE. Ask another player to tap the Chess Controller to join as BLACK.");
+}
+function join(p){
+ if(!active||active.ended){createBoard(p);return}
+ if(p.id===active.p1){msg(p,"You are already WHITE in this match.");return}
+ if(active.p2&&p.id!==active.p2){msg(p,"This board already has two players.");return}
+ active.p2=p.id;sessions.set(p.id,active);sides.set(p.id,"black");
+ msg(p,"You joined as BLACK! Take turns with the other player.");
+ const first=world.getPlayers().find(x=>x.id===active.p1);if(first)msg(first,p.name+" joined as BLACK. Game ready!");
+}
+function move(g,a,b,p){
+ const target=at(g,b.r,b.c),piece=at(g,a.r,a.c);
+ if(!piece)return;
+ if(target){const king=target.nameTag.includes("KING");try{target.kill()}catch{};g.pieces=g.pieces.filter(e=>e!==target);
+  if(king){g.ended=true;msg(p,"King captured! Match over.");const other=world.getPlayers().find(x=>x.id===(p.id===g.p1?g.p2:g.p1));if(other)msg(other,"Your king was captured. Match over.");return;}
+ }
+ piece.teleport(pos(g,b.r,b.c),{dimension:g.dim});
+ g.turn=g.turn==="white"?"black":"white";
+ const otherId=g.turn==="white"?g.p1:g.p2;
+ const other=world.getPlayers().find(x=>x.id===otherId);
+ if(other)msg(other,"It is your turn ("+g.turn.toUpperCase()+").");
+ msg(p,"Move made. "+g.turn.toUpperCase()+" to move.");
+}
+function onBoardTap(p,block){
+ const g=active;if(!g||g.ended)return;
+ const side=sides.get(p.id);if(!side){msg(p,"Tap the Chess Controller block first to join.");return}
+ if(g.turn!==side){msg(p,"Wait for your turn.");return}
+ const c=block.location.x-g.x,r=block.location.z-g.z;if(r<0||r>7||c<0||c>7)return;
+ const piece=at(g,r,c),sel=g.selected.get(p.id);
+ if(!sel){
+  if(piece&&isWhite(piece)===(side==="white")){g.selected.set(p.id,{r,c});msg(p,"Selected "+piece.nameTag+". Tap a destination square.");}
+  else msg(p,"Tap one of your own pieces first.");
+  return;
+ }
+ const to={r,c};
+ if(valid(g,sel,to,side)){g.selected.delete(p.id);move(g,sel,to,p);}
+ else if(piece&&isWhite(piece)===(side==="white")){g.selected.set(p.id,to);msg(p,"Piece selected. Choose a clear destination.");}
+ else msg(p,"Blocked or invalid! You cannot move through pieces or land on your own.");
+}
+system.beforeEvents.startup.subscribe(ev=>{
+ ev.blockComponentRegistry.registerCustomComponent("mcchess:controller",{
+  onPlayerInteract(e){join(e.player);}
+ });
+});
+world.afterEvents.itemUseOn.subscribe(e=>{
+ const p=e.source;if(!p||p.typeId!=="minecraft:player")return;
+ if(e.itemStack?.typeId!=="minecraft:stick")return;
+ onBoardTap(p,e.block);
+});
+`);
+const iconData="iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAKUlEQVQ4T2NkYGD4z0AEYBxVSFUBCjAqgKkAqgKkAqgKkAqgKkAqgKgAABuAAf7lZ9QAAAAASUVORK5CYII=";
+put("Chess_BP/pack_icon.png",iconData);
+put("Chess_RP/pack_icon.png",iconData);
+
+function crc32(b){let c=~0;for(let x of b){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (~c)>>>0}
+const enc=new TextEncoder(),u16=n=>[n&255,(n>>>8)&255],u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+function cat(a){let z=new Uint8Array(a.reduce((n,x)=>n+x.length,0)),o=0;for(let x of a){z.set(x,o);o+=x.length}return z}
+function zip(obj){
+ let locals=[],centrals=[],off=0;
+ for(const [name,val] of Object.entries(obj)){
+  const n=enc.encode(name),d=val===null?new Uint8Array():typeof val==="string"&&val.startsWith("iVBOR")?Uint8Array.from(atob(val),c=>c.charCodeAt(0)):enc.encode(val);
+  const crc=crc32(d),lh=cat([Uint8Array.from([80,75,3,4]),Uint8Array.from(u16(20)),Uint8Array.from(u16(0)),Uint8Array.from(u16(0)),Uint8Array.from(u16(0)),Uint8Array.from(u16(0)),Uint8Array.from(u32(crc)),Uint8Array.from(u32(d.length)),Uint8Array.from(u32(d.length)),Uint8Array.from(u16(n.length)),Uint8Array.from(u16(0)),n,d]);
+  const ch=cat([Uint8Array.from([80,75,1,2]),Uint8Array.from(u16(20)),Uint8Array.from(u16(20)),Uint8Array.from(u16(0)),Uint8Array.from(u16(0)),Uint8Array.from(u16(0)),Uint8Array.from(u16(0)),Uint8Array.from(u32(crc)),Uint8Array.from(u32(d.length)),Uint8Array.from(u32(d.length)),Uint8Array.from(u16(n.length)),Uint8Array.from(u16(0)),Uint8Array.from(u16(0)),Uint8Array.from(u16(0)),Uint8Array.from(u16(0)),Uint8Array.from(u32(0)),Uint8Array.from(u32(off)),n]);
+  locals.push(lh);centrals.push(ch);off+=lh.length;
+ }
+ const body=cat(locals),cd=cat(centrals),end=cat([Uint8Array.from([80,75,5,6]),Uint8Array.from(u16(0)),Uint8Array.from(u16(0)),Uint8Array.from(u16(centrals.length)),Uint8Array.from(u16(centrals.length)),Uint8Array.from(u32(cd.length)),Uint8Array.from(u32(body.length)),Uint8Array.from(u16(0))]);
+ return cat([body,cd,end]);
+}
+document.getElementById("make").onclick=()=>{
+ try{
+  const blob=new Blob([zip(files)],{type:"application/zip"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="MinecraftChess-Multiplayer.mcaddon";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  document.getElementById("status").textContent="Created MinecraftChess-Multiplayer.mcaddon. Open it with Minecraft to import.";
+ }catch(err){document.getElementById("status").textContent="Build failed: "+err.message}
+};
+</script></body></html>
