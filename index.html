@@ -3,268 +3,513 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>World Chess Addon Builder</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World Chess 3D Builder</title>
 <style>
-body{background:#101522;color:white;font-family:Arial;padding:18px}
-main{max-width:650px;margin:auto;background:#202b40;padding:22px;border-radius:16px}
-h1{color:#ffd36a}
-button{width:100%;padding:15px;background:#e5ad35;border:0;border-radius:10px;font-size:17px;font-weight:bold}
-pre{white-space:pre-wrap;background:#111827;padding:12px;border-radius:8px}
+*{box-sizing:border-box}
+body{
+ margin:0;padding:20px;background:#101214;
+ color:#f5f5f5;font-family:Arial,sans-serif;
+}
+main{max-width:650px;margin:auto}
+header{
+ padding:25px;border-radius:18px;
+ background:linear-gradient(135deg,#292d32,#111316);
+ border:1px solid #777;
+}
+h1{font-size:32px;margin:12px 0;color:#fff}
+h2{font-size:20px}
+p{line-height:1.5;color:#d0d0d0}
+.card{
+ background:#202327;border:1px solid #45494e;
+ padding:19px;border-radius:15px;margin-top:17px;
+}
+.tag{
+ background:#41464d;padding:7px 12px;
+ border-radius:30px;font-size:12px;
+}
+.pieces{
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:9px;margin-top:15px;
+}
+.piece{
+ background:#30353b;padding:13px 5px;
+ border-radius:10px;text-align:center;
+ border:1px solid #50565e;
+}
+.symbol{font-size:36px;display:block}
+.white{color:#fff;text-shadow:0 1px 3px #999}
+.black{color:#aeb5c0;text-shadow:0 1px 3px #000}
+.piece small{display:block;margin-top:5px}
+button{
+ width:100%;padding:18px;border:0;
+ border-radius:12px;background:#e9e9e9;
+ color:#111;font-size:17px;font-weight:900;
+}
+button:disabled{opacity:.5}
+.status{
+ margin-top:14px;padding:13px;
+ background:#111416;border-radius:9px;
+ color:#d9e8c8;overflow-wrap:anywhere;
+}
+.small{font-size:12px;color:#aaa}
 </style>
 </head>
 <body>
 <main>
-<h1>♟ World Chess Addon</h1>
-<p>Build a prototype Minecraft chess addon with a chess controller and chess rules engine.</p>
-<button onclick="build()">BUILD .MCADDON</button>
-<p id="status">Ready.</p>
-<pre id="details">Includes:
-- Chess Controller block
-- Chess rules engine
-- Basic AI bot
-- Check and checkmate detection
 
-Not yet included:
-- In-world multiplayer
-- 3D interactive pieces
-- Move indicators in Minecraft</pre>
+<header>
+ <span class="tag">MINECRAFT BEDROCK ADDON</span>
+ <h1>♞ WORLD CHESS</h1>
+ <p>3D chess pieces for your Minecraft world.</p>
+ <p class="small">NEW BUILD • BLACK & WHITE EDITION</p>
+</header>
+
+<section class="card">
+ <h2>♟ The Chess Pieces</h2>
+ <p>12 separate pieces with different models and colors.</p>
+
+ <div class="pieces">
+  <div class="piece"><span class="symbol white">♔</span><small>White King</small></div>
+  <div class="piece"><span class="symbol white">♕</span><small>White Queen</small></div>
+  <div class="piece"><span class="symbol white">♖</span><small>White Rook</small></div>
+  <div class="piece"><span class="symbol white">♗</span><small>White Bishop</small></div>
+  <div class="piece"><span class="symbol white">♘</span><small>White Knight</small></div>
+  <div class="piece"><span class="symbol white">♙</span><small>White Pawn</small></div>
+  <div class="piece"><span class="symbol black">♚</span><small>Black King</small></div>
+  <div class="piece"><span class="symbol black">♛</span><small>Black Queen</small></div>
+  <div class="piece"><span class="symbol black">♜</span><small>Black Rook</small></div>
+  <div class="piece"><span class="symbol black">♝</span><small>Black Bishop</small></div>
+  <div class="piece"><span class="symbol black">♞</span><small>Black Knight</small></div>
+  <div class="piece"><span class="symbol black">♟</span><small>Black Pawn</small></div>
+ </div>
+</section>
+
+<section class="card">
+ <h2>📦 Build World Chess</h2>
+ <p>
+ This creates a Behavior Pack and Resource Pack,
+ with custom pack icons and 12 custom chess entities.
+ </p>
+ <button id="buildButton" onclick="buildAddon()">
+  ♞ BUILD WORLD CHESS ADDON
+ </button>
+ <div class="status" id="status">Ready to build.</div>
+</section>
+
+<section class="card">
+ <h2>How to test</h2>
+ <p>1. Press Build World Chess Addon.</p>
+ <p>2. Open the downloaded .mcaddon in Minecraft.</p>
+ <p>3. Activate World Chess Behavior and World Chess Resources.</p>
+ <p>4. Search Creative inventory for the chess pieces.</p>
+ <p>5. Try spawning the different black and white pieces.</p>
+</section>
+
+<section class="card">
+ <h2>Future features</h2>
+ <p>□ Chess Controller block</p>
+ <p>□ Automatic 3D chessboard</p>
+ <p>□ Move pieces around the board</p>
+ <p>□ AI bots</p>
+ <p>□ Multiplayer</p>
+ <p>□ Checkmate detection</p>
+ <p class="small">These gameplay features are not implemented in this build.</p>
+</section>
+
 </main>
 
 <script>
 function uuid(){
  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{
-  let r=Math.random()*16|0;
+  const r=Math.random()*16|0;
   return (c==="x"?r:(r&3|8)).toString(16);
  });
 }
 
-function png(){
+function json(obj){
+ return JSON.stringify(obj,null,2);
+}
+
+function makeIcon(){
  const c=document.createElement("canvas");
- c.width=c.height=16;
+ c.width=c.height=64;
  const x=c.getContext("2d");
- for(let y=0;y<16;y++)for(let a=0;a<16;a++){
-  x.fillStyle=(a===0||y===0||a===15||y===15)?"#e5ad35":
-  ((Math.floor(a/4)+Math.floor(y/4))%2?"#39445a":"#171e2b");
-  x.fillRect(a,y,1,1);
- }
+
+ x.fillStyle="#17191d";
+ x.fillRect(0,0,64,64);
+
+ x.fillStyle="#e9e9e9";
+ x.fillRect(0,0,32,64);
+
+ x.fillStyle="#41464d";
+ x.fillRect(32,0,32,64);
+
+ // Chess knight silhouette
+ x.fillStyle="#ffffff";
+ x.beginPath();
+ x.moveTo(13,51);
+ x.lineTo(51,51);
+ x.lineTo(51,57);
+ x.lineTo(11,57);
+ x.closePath();
+ x.fill();
+
+ x.beginPath();
+ x.moveTo(19,49);
+ x.lineTo(22,39);
+ x.lineTo(29,31);
+ x.lineTo(23,25);
+ x.lineTo(28,13);
+ x.lineTo(41,8);
+ x.lineTo(52,17);
+ x.lineTo(49,30);
+ x.lineTo(43,37);
+ x.lineTo(43,49);
+ x.closePath();
+ x.fill();
+
+ x.fillStyle="#17191d";
+ x.fillRect(39,16,4,4);
+
  return c.toDataURL("image/png").split(",")[1];
 }
 
-function bytes(s){
- let b=atob(s),a=new Uint8Array(b.length);
- for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
- return a;
-}
+function makeTexture(color,shade,accent){
+ const c=document.createElement("canvas");
+ c.width=c.height=64;
+ const x=c.getContext("2d");
 
-async function build(){
- const status=document.getElementById("status");
- if(!window.JSZip){
-  status.textContent="Loading ZIP library...";
-  let s=document.createElement("script");
-  s.src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
-  s.onload=build;
-  s.onerror=()=>status.textContent="Could not load ZIP library. Check your internet.";
-  document.head.appendChild(s);
-  return;
+ x.fillStyle=color;
+ x.fillRect(0,0,64,64);
+
+ x.fillStyle=shade;
+ x.fillRect(0,0,64,5);
+ x.fillRect(0,59,64,5);
+ x.fillRect(0,0,5,64);
+ x.fillRect(59,0,5,64);
+
+ x.fillStyle=accent;
+ for(let y=10;y<58;y+=12){
+  x.fillRect(9,y,46,2);
  }
 
- status.textContent="Creating addon...";
- const zip=new JSZip();
- const bp=zip.folder("WorldChess_BP");
- const rp=zip.folder("WorldChess_RP");
+ return c.toDataURL("image/png").split(",")[1];
+}
 
- const bph=uuid(),bpm=uuid(),rph=uuid(),rpm=uuid();
+function toBytes(data){
+ const raw=atob(data);
+ const result=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)result[i]=raw.charCodeAt(i);
+ return result;
+}
 
- bp.file("manifest.json",JSON.stringify({
-  format_version:2,
-  header:{name:"World Chess BP",description:"Chess controller and chess logic prototype",uuid:bph,version:[1,0,0],min_engine_version:[1,21,0]},
-  modules:[{type:"data",uuid:bpm,version:[1,0,0]}]
- },null,2));
+// Individual cube designs for the six chess pieces.
+const models={
+ pawn:[
+  [[-5,0,-5],[10,2,10]],
+  [[-3,2,-3],[6,4,6]],
+  [[-2,6,-2],[4,3,4]],
+  [[-3,9,-3],[6,5,6]],
+  [[-2,14,-2],[4,2,4]]
+ ],
+ rook:[
+  [[-5,0,-5],[10,2,10]],
+  [[-3,2,-3],[6,9,6]],
+  [[-5,11,-5],[10,3,10]],
+  [[-5,14,-5],[3,4,3]],
+  [[2,14,-5],[3,4,3]],
+  [[-5,14,2],[3,4,3]],
+  [[2,14,2],[3,4,3]]
+ ],
+ knight:[
+  [[-5,0,-5],[10,2,10]],
+  [[-3,2,-3],[6,5,6]],
+  [[-3,7,-2],[6,5,5]],
+  [[-3,11,-1],[6,4,4]],
+  [[-2,14,0],[5,3,3]],
+  [[-1,17,1],[3,2,2]]
+ ],
+ bishop:[
+  [[-5,0,-5],[10,2,10]],
+  [[-3,2,-3],[6,5,6]],
+  [[-2,7,-2],[4,5,4]],
+  [[-3,12,-3],[6,2,6]],
+  [[-2,14,-2],[4,4,4]],
+  [[-1,18,-1],[2,3,2]]
+ ],
+ queen:[
+  [[-5,0,-5],[10,2,10]],
+  [[-3,2,-3],[6,7,6]],
+  [[-2,9,-2],[4,5,4]],
+  [[-4,14,-4],[8,2,8]],
+  [[-5,16,-1],[2,4,2]],
+  [[-1,16,-5],[2,4,2]],
+  [[3,16,-1],[2,4,2]],
+  [[-1,16,3],[2,4,2]]
+ ],
+ king:[
+  [[-5,0,-5],[10,2,10]],
+  [[-3,2,-3],[6,8,6]],
+  [[-2,10,-2],[4,5,4]],
+  [[-1,15,-1],[2,8,2]],
+  [[-4,18,-1],[8,2,2]]
+ ]
+};
 
- rp.file("manifest.json",JSON.stringify({
-  format_version:2,
-  header:{name:"World Chess RP",description:"World Chess textures",uuid:rph,version:[1,0,0],min_engine_version:[1,21,0]},
-  modules:[{type:"resources",uuid:rpm,version:[1,0,0]}]
- },null,2));
+function geometry(type){
+ const cubes=models[type].map(item=>({
+  origin:item[0],
+  size:item[1],
+  uv:[0,0]
+ }));
 
- bp.folder("blocks").file("chess_controller.json",JSON.stringify({
-  format_version:"1.21.0",
-  "minecraft:block":{
+ return {
+  format_version:"1.12.0",
+  "minecraft:geometry":[{
    description:{
-    identifier:"worldchess:chess_controller",
-    menu_category:{category:"construction"}
+    identifier:"geometry.worldchess."+type,
+    texture_width:64,
+    texture_height:64,
+    visible_bounds_width:2,
+    visible_bounds_height:3,
+    visible_bounds_offset:[0,1,0]
    },
-   components:{
-    "minecraft:destructible_by_mining":{seconds_to_destroy:1.5},
-    "minecraft:destructible_by_explosion":{explosion_resistance:6},
-    "minecraft:material_instances":{
-     "*":{texture:"chess_controller",render_method:"opaque"}
-    }
-   }
-  }
- },null,2));
-
- rp.folder("textures").file("terrain_texture.json",JSON.stringify({
-  resource_pack_name:"worldchess",
-  texture_name:"atlas.terrain",
-  texture_data:{
-   chess_controller:{textures:"textures/blocks/chess_controller"}
-  }
- },null,2));
-
- rp.folder("textures/blocks").file("chess_controller.png",bytes(png()));
-
- // Chess rules and basic bot source, packaged as a readable script reference.
- // This is not yet connected to Minecraft's world or UI.
- const chessJS = `
-const START = [
-"rnbqkbnr",
-"pppppppp",
-"........",
-"........",
-"........",
-"........",
-"PPPPPPPP",
-"RNBQKBNR"
-];
-let board = START.map(r=>r.split(""));
-let turn = "w";
-
-function inside(r,c){return r>=0&&r<8&&c>=0&&c<8}
-function color(p){return p==="."?null:(p===p.toUpperCase()?"w":"b")}
-function clone(b){return b.map(r=>r.slice())}
-
-function pseudoMoves(b,r,c){
- const p=b[r][c],co=color(p),t=p.toLowerCase(),out=[];
- if(!co)return out;
- const add=(rr,cc)=>{
-  if(!inside(rr,cc))return false;
-  let q=b[rr][cc];
-  if(!q){out.push([rr,cc]);return true}
-  if(color(q)!==co)out.push([rr,cc]);
-  return false;
+   bones:[{
+    name:"body",
+    pivot:[0,0,0],
+    cubes:cubes
+   }]
+  }]
  };
- if(t==="p"){
-  let d=co==="w"?-1:1,start=co==="w"?6:1;
-  if(inside(r+d,c)&&!b[r+d][c]){
-   out.push([r+d,c]);
-   if(r===start&&!b[r+2*d][c])out.push([r+2*d,c]);
+}
+
+async function buildAddon(){
+ const status=document.getElementById("status");
+ const button=document.getElementById("buildButton");
+ button.disabled=true;
+
+ try{
+  status.textContent="Loading ZIP builder...";
+
+  if(!window.JSZip){
+   await new Promise((resolve,reject)=>{
+    const s=document.createElement("script");
+    s.src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+    s.onload=resolve;
+    s.onerror=reject;
+    document.head.appendChild(s);
+   });
   }
-  for(let dc of [-1,1]){
-   let rr=r+d,cc=c+dc;
-   if(inside(rr,cc)&&b[rr][cc]&&color(b[rr][cc])!==co)out.push([rr,cc]);
-  }
- }
- if(t==="n"){
-  for(let [dr,dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])add(r+dr,c+dc);
- }
- if(t==="k"){
-  for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++)if(dr||dc)add(r+dr,c+dc);
- }
- if(["b","r","q"].includes(t)){
-  let dirs=[];
-  if(t!=="r")dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
-  if(t!=="b")dirs.push([-1,0],[1,0],[0,-1],[0,1]);
-  for(let [dr,dc] of dirs){
-   let rr=r+dr,cc=c+dc;
-   while(inside(rr,cc)){
-    if(!add(rr,cc))break;
-    rr+=dr;cc+=dc;
+
+  status.textContent="Creating World Chess packs...";
+
+  const zip=new JSZip();
+  const bp=zip.folder("WorldChess_BP");
+  const rp=zip.folder("WorldChess_RP");
+
+  const bpHeader=uuid();
+  const bpModule=uuid();
+  const rpHeader=uuid();
+  const rpModule=uuid();
+
+  const version=[1,0,0];
+
+  bp.file("manifest.json",json({
+   format_version:2,
+   header:{
+    name:"WORLD CHESS - Behavior",
+    description:"World Chess 3D black and white pieces",
+    uuid:bpHeader,
+    version:version,
+    min_engine_version:[1,21,0]
+   },
+   modules:[{
+    type:"data",
+    uuid:bpModule,
+    version:version
+   }],
+   dependencies:[{
+    uuid:rpHeader,
+    version:version
+   }]
+  }));
+
+  rp.file("manifest.json",json({
+   format_version:2,
+   header:{
+    name:"WORLD CHESS - Resources",
+    description:"World Chess 3D models and textures",
+    uuid:rpHeader,
+    version:version,
+    min_engine_version:[1,21,0]
+   },
+   modules:[{
+    type:"resources",
+    uuid:rpModule,
+    version:version
+   }]
+  }));
+
+  // Custom chess knight icon for BOTH packs.
+  const icon=toBytes(makeIcon());
+  bp.file("pack_icon.png",icon);
+  rp.file("pack_icon.png",icon);
+
+  const types=["king","queen","rook","bishop","knight","pawn"];
+  const colors=[
+   {
+    name:"white",
+    base:"#eee6d5",
+    shade:"#b8ae9c",
+    accent:"#ffffff"
+   },
+   {
+    name:"black",
+    base:"#282c32",
+    shade:"#111419",
+    accent:"#858c98"
+   }
+  ];
+
+  for(const color of colors){
+   for(const type of types){
+    const shortName=color.name+"_"+type;
+    const identifier="worldchess:"+shortName;
+    const texturePath="textures/entity/chess/"+shortName;
+    const geometryName="geometry.worldchess."+type;
+
+    status.textContent="Creating "+color.name+" "+type+"...";
+
+    rp.folder("textures/entity/chess").file(
+     shortName+".png",
+     toBytes(makeTexture(color.base,color.shade,color.accent))
+    );
+
+    rp.folder("models/entity").file(
+     shortName+".geo.json",
+     json(geometry(type))
+    );
+
+    rp.folder("entity").file(
+     shortName+".entity.json",
+     json({
+      format_version:"1.10.0",
+      "minecraft:client_entity":{
+       description:{
+        identifier:identifier,
+        materials:{
+         default:"entity_alphatest"
+        },
+        textures:{
+         default:texturePath
+        },
+        geometry:{
+         default:geometryName
+        },
+        render_controllers:[
+         "controller.render.default"
+        ]
+       }
+      }
+     })
+    );
+
+    bp.folder("entities").file(
+     shortName+".json",
+     json({
+      format_version:"1.20.50",
+      "minecraft:entity":{
+       description:{
+        identifier:identifier,
+        is_spawnable:true,
+        is_summonable:true,
+        is_experimental:false
+       },
+       components:{
+        "minecraft:type_family":{
+         family:["worldchess","chess_piece"]
+        },
+        "minecraft:nameable":{},
+        "minecraft:health":{
+         value:20,
+         max:20
+        },
+        "minecraft:collision_box":{
+         width:0.7,
+         height:1.5
+        },
+        "minecraft:physics":{
+         has_gravity:true,
+         has_collision:true
+        },
+        "minecraft:pushable":{
+         is_pushable:true,
+         is_pushable_by_piston:true
+        }
+       }
+      }
+     })
+    );
    }
   }
+
+  // Names shown in Minecraft.
+  const languages=[
+   "entity.worldchess:white_king.name=White King",
+   "entity.worldchess:white_queen.name=White Queen",
+   "entity.worldchess:white_rook.name=White Rook",
+   "entity.worldchess:white_bishop.name=White Bishop",
+   "entity.worldchess:white_knight.name=White Knight",
+   "entity.worldchess:white_pawn.name=White Pawn",
+   "entity.worldchess:black_king.name=Black King",
+   "entity.worldchess:black_queen.name=Black Queen",
+   "entity.worldchess:black_rook.name=Black Rook",
+   "entity.worldchess:black_bishop.name=Black Bishop",
+   "entity.worldchess:black_knight.name=Black Knight",
+   "entity.worldchess:black_pawn.name=Black Pawn"
+  ];
+
+  rp.folder("texts").file("languages.json",json(["en_US"]));
+  rp.folder("texts").file("en_US.lang",languages.join("\n"));
+
+  bp.file("README.txt",
+   "WORLD CHESS 3D\n\n"+
+   "This prototype contains 12 custom chess piece entities:\n"+
+   "White and Black King, Queen, Rook, Bishop, Knight and Pawn.\n\n"+
+   "Both packs have a custom chess knight pack icon.\n"+
+   "The models are separate entities with separate textures.\n\n"+
+   "This build does not yet include the chessboard, controller, "+
+   "bot AI, multiplayer, or chess movement system.\n"+
+   "Minecraft Bedrock 26.62 compatibility has not been verified."
+  );
+
+  status.textContent="Packaging the new World Chess addon...";
+
+  const blob=await zip.generateAsync({
+   type:"blob",
+   compression:"DEFLATE",
+   compressionOptions:{level:6}
+  });
+
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download="WORLD_CHESS_3D.mcaddon";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+
+  status.textContent=
+   "WORLD CHESS 3D download started! Check that both packs show the chess knight icon.";
+
+ }catch(error){
+  status.textContent="Build failed: "+error.message;
+ }finally{
+  button.disabled=false;
  }
- return out;
-}
-
-function attacked(b,r,c,by){
- for(let y=0;y<8;y++)for(let x=0;x<8;x++){
-  if(color(b[y][x])===by){
-   if(pseudoMoves(b,y,x).some(m=>m[0]===r&&m[1]===c))return true;
-  }
- }
- return false;
-}
-function king(b,co){
- let k=co==="w"?"K":"k";
- for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(b[r][c]===k)return [r,c];
- return null;
-}
-function inCheck(b,co){
- let k=king(b,co);
- return !k||attacked(b,k[0],k[1],co==="w"?"b":"w");
-}
-function apply(b,from,to){
- let n=clone(b),[r,c]=from,[rr,cc]=to;
- n[rr][cc]=n[r][c];n[r][c]=".";
- if(n[rr][cc]==="P"&&rr===0)n[rr][cc]="Q";
- if(n[rr][cc]==="p"&&rr===7)n[rr][cc]="q";
- return n;
-}
-function legalMoves(b,co){
- let out=[];
- for(let r=0;r<8;r++)for(let c=0;c<8;c++){
-  if(color(b[r][c])!==co)continue;
-  for(let to of pseudoMoves(b,r,c)){
-   let n=apply(b,[r,c],to);
-   if(!inCheck(n,co))out.push({from:[r,c],to});
-  }
- }
- return out;
-}
-function gameStatus(){
- let moves=legalMoves(board,turn);
- if(moves.length===0)return inCheck(board,turn)?"CHECKMATE":"STALEMATE";
- return inCheck(board,turn)?"CHECK":"PLAYING";
-}
-function play(from,to){
- let moves=legalMoves(board,turn);
- if(!moves.some(m=>m.from[0]===from[0]&&m.from[1]===from[1]&&m.to[0]===to[0]&&m.to[1]===to[1]))return false;
- board=apply(board,from,to);
- turn=turn==="w"?"b":"w";
- return true;
-}
-function botMove(){
- let moves=legalMoves(board,turn);
- if(!moves.length)return null;
- const value={p:10,n:30,b:32,r:50,q:90,k:900};
- moves.sort((a,b)=>{
-  let va=value[(board[b.to[0]][b.to[1]]||".").toLowerCase()]||0;
-  let vb=value[(board[a.to[0]][a.to[1]]||".").toLowerCase()]||0;
-  return va-vb;
- });
- let chosen=moves[Math.floor(Math.random()*Math.min(5,moves.length))];
- play(chosen.from,chosen.to);
- return chosen;
-}
-`;
- bp.folder("scripts").file("chess_engine_reference.js",chessJS);
-
- bp.file("README.txt",`
-WORLD CHESS PROTOTYPE
-
-Included:
-- Chess Controller custom block definition
-- Controller texture
-- Standalone chess rules engine source reference
-- Basic random/greedy bot source reference
-
-Important:
-The chess engine is not wired to Minecraft Script API.
-The bot is not playable in Minecraft yet.
-No in-world board, multiplayer, or UI is implemented.
-This is a prototype for checking pack import and block loading.
-Target requested: Bedrock 26.62. Not tested in that version.
-`);
-
- status.textContent="Preparing download...";
- const blob=await zip.generateAsync({type:"blob"});
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a");
- a.href=url;a.download="WorldChess_Prototype.mcaddon";
- document.body.appendChild(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(url),30000);
- status.textContent="Download started. Import into Minecraft and test the controller block.";
 }
 </script>
 </body>
